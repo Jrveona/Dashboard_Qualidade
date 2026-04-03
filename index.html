@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QualityOps · Dashboard de Produção</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=Outfit:wght@300;400;600;700;800;900&display=swap');
+
+/* ══════════════════════════════════════════
+   DESIGN TOKENS — DARK
+══════════════════════════════════════════ */
+:root {
+  --bg:         #080c14;
+  --bg2:        #0d1320;
+  --surface:    #111827;
+  --surface2:   #162032;
+  --border:     #1d2d42;
+  --border2:    #253548;
+  --text:       #e2e8f0;
+  --text2:      #94a3b8;
+  --text3:      #4a6282;
+  --shadow:     rgba(0,0,0,.5);
+
+  --teal:       #00d4c8;
+  --teal-soft:  rgba(0,212,200,.12);
+  --red:        #ff4560;
+  --red-soft:   rgba(255,69,96,.12);
+  --amber:      #f59e0b;
+  --amber-soft: rgba(245,158,11,.12);
+  --emerald:    #10b981;
+  --emerald-soft:rgba(16,185,129,.12);
+  --violet:     #8b5cf6;
+  --violet-soft:rgba(139,92,246,.12);
+
+  --radius:     14px;
+  --radius-sm:  8px;
+  --transition: .22s cubic-bezier(.4,0,.2,1);
+}
+
+[data-theme="light"] {
+  --bg:         #f0f4f8;
+  --bg2:        #e4eaf2;
+  --surface:    #ffffff;
+  --surface2:   #f7f9fc;
+  --border:     #d1dce8;
+  --border2:    #bfcfdf;
+  --text:       #0f1923;
+  --text2:      #4a6282;
+  --text3:      #8fa5bc;
+  --shadow:     rgba(0,0,0,.08);
+  --teal-soft:  rgba(0,180,170,.1);
+  --red-soft:   rgba(220,38,64,.1);
+  --amber-soft: rgba(200,120,0,.1);
+  --emerald-soft:rgba(5,150,100,.1);
+  --violet-soft:rgba(100,60,200,.1);
+}
+
+/* ══ RESET ══ */
+*,*::before,*::after { margin:0; padding:0; box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  font-family:'Outfit', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  transition: background var(--transition), color var(--transition);
+  overflow-x: hidden;
+}
+
+/* ══ SCROLLBAR ══ */
+::-webkit-scrollbar { width:5px; height:5px; }
+::-webkit-scrollbar-track { background:var(--bg2); }
+::-webkit-scrollbar-thumb { background:var(--border2); border-radius:3px; }
+
+/* ══ HEADER ══ */
+header {
+  position: sticky; top:0; z-index:200;
+  height: 60px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center;
+  padding: 0 24px;
+  gap: 16px;
+  box-shadow: 0 1px 12px var(--shadow);
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.logo-mark {
+  width: 34px; height: 34px; border-radius: 10px;
+  background: linear-gradient(135deg, var(--teal), #0070ff);
+  display: flex; align-items:center; justify-content:center;
+  font-size: 16px; flex-shrink:0;
+  box-shadow: 0 4px 12px rgba(0,212,200,.3);
+}
+.logo-text { font-size:16px; font-weight:800; letter-spacing:-.4px; }
+.logo-period {
+  font-family:'DM Mono', monospace; font-size:10px; letter-spacing:2px;
+  text-transform:uppercase; color:var(--text3);
+  background: var(--surface2); border:1px solid var(--border);
+  padding: 3px 10px; border-radius:20px;
+}
+
+.hdr-spacer { flex:1; }
+
+/* Active filters pills */
+.active-filters {
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+}
+.af-pill {
+  display:inline-flex; align-items:center; gap:5px;
+  font-family:'DM Mono',monospace; font-size:10px;
+  background:var(--teal-soft); color:var(--teal);
+  border:1px solid rgba(0,212,200,.25);
+  padding:3px 8px 3px 10px; border-radius:20px;
+  animation: pill-in .2s ease;
+}
+@keyframes pill-in { from{opacity:0;transform:scale(.85)} to{opacity:1;transform:scale(1)} }
+.af-pill button {
+  background:none; border:none; cursor:pointer;
+  color:var(--teal); font-size:11px; line-height:1; padding:0 0 0 2px;
+  opacity:.7; transition:opacity .15s;
+}
+.af-pill button:hover { opacity:1; }
+
+.clear-all-btn {
+  font-family:'DM Mono',monospace; font-size:10px; letter-spacing:.5px;
+  background:none; border:1px solid var(--border2);
+  color:var(--text3); padding:4px 10px; border-radius:20px;
+  cursor:pointer; transition:all .15s;
+  display:none;
+}
+.clear-all-btn.visible { display:block; }
+.clear-all-btn:hover { border-color:var(--red); color:var(--red); }
+
+/* Theme toggle */
+.theme-toggle {
+  width:36px; height:36px; border-radius:10px;
+  background:var(--surface2); border:1px solid var(--border);
+  cursor:pointer; display:flex; align-items:center; justify-content:center;
+  font-size:16px; transition:all var(--transition);
+  color:var(--text2);
+}
+.theme-toggle:hover { border-color:var(--teal); color:var(--teal); background:var(--teal-soft); }
+
+/* ══ MAIN ══ */
+main { padding:20px 24px 32px; max-width:1700px; margin:0 auto; }
+
+/* Selection info bar */
+.selection-bar {
+  display:flex; align-items:center; gap:10px;
+  background:var(--teal-soft); border:1px solid rgba(0,212,200,.2);
+  border-radius:var(--radius-sm); padding:10px 16px;
+  margin-bottom:16px; font-size:13px; color:var(--teal);
+  font-weight:600; animation:fadeIn .25s;
+  display:none;
+}
+.selection-bar.visible { display:flex; }
+.selection-bar span { font-family:'DM Mono',monospace; font-size:11px; }
+.sel-clear { margin-left:auto; background:none; border:none; cursor:pointer; color:var(--teal); font-size:13px; opacity:.7; }
+.sel-clear:hover { opacity:1; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(-4px)} to{opacity:1;transform:translateY(0)} }
+
+/* ══ FILTER BAR ══ */
+.filter-bar {
+  display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end;
+  background:var(--surface); border:1px solid var(--border);
+  border-radius:var(--radius); padding:14px 18px;
+  margin-bottom:20px;
+  transition:background var(--transition), border-color var(--transition);
+}
+.filter-group { display:flex; flex-direction:column; gap:4px; }
+.filter-label {
+  font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px;
+  text-transform:uppercase; color:var(--text3); font-weight:500;
+}
+select {
+  background:var(--surface2); border:1.5px solid var(--border);
+  color:var(--text); font-family:'Outfit',sans-serif; font-size:13px; font-weight:500;
+  padding:7px 32px 7px 12px; border-radius:var(--radius-sm); cursor:pointer;
+  appearance:none; min-width:140px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%234a6282' viewBox='0 0 16 16'%3E%3Cpath d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 10px center; background-size:10px;
+  transition:border-color .15s, background-color var(--transition);
+}
+select:hover,select:focus { border-color:var(--teal); outline:none; }
+select.active { border-color:var(--teal); background-color:var(--teal-soft); color:var(--teal); }
+
+.reset-btn {
+  padding:7px 16px; background:none;
+  border:1.5px solid var(--border); color:var(--text3);
+  font-family:'Outfit',sans-serif; font-size:13px; font-weight:600;
+  border-radius:var(--radius-sm); cursor:pointer; transition:all .15s;
+  height:36px; align-self:flex-end;
+}
+.reset-btn:hover { border-color:var(--red); color:var(--red); }
+
+/* ══ KPI STRIP ══ */
+.kpi-grid {
+  display:grid; grid-template-columns:repeat(5,1fr); gap:14px; margin-bottom:18px;
+}
+.kpi-card {
+  background:var(--surface); border:1.5px solid var(--border);
+  border-radius:var(--radius); padding:18px 20px; position:relative;
+  overflow:hidden; cursor:default;
+  transition:border-color .2s, transform .2s, box-shadow .2s, background var(--transition);
+}
+.kpi-card::after {
+  content:''; position:absolute; inset:0;
+  background:var(--kpi-color); opacity:0; transition:opacity .2s; pointer-events:none;
+}
+.kpi-card:hover { transform:translateY(-2px); box-shadow:0 8px 24px var(--shadow); }
+.kpi-card:hover::after { opacity:.04; }
+.kpi-accent { position:absolute; top:0; left:0; right:0; height:3px; background:var(--kpi-color); border-radius:var(--radius) var(--radius) 0 0; }
+.kpi-icon { position:absolute; top:16px; right:16px; font-size:20px; opacity:.25; }
+.kpi-label { font-family:'DM Mono',monospace; font-size:9px; letter-spacing:2px; text-transform:uppercase; color:var(--text3); margin-bottom:6px; }
+.kpi-value { font-size:28px; font-weight:800; line-height:1; color:var(--kpi-color); font-variant-numeric:tabular-nums; margin-bottom:4px; }
+.kpi-sub { font-size:11px; color:var(--text3); font-family:'DM Mono',monospace; }
+.status-badge {
+  display:inline-flex; align-items:center; gap:4px;
+  font-size:10px; font-family:'DM Mono',monospace; font-weight:500;
+  padding:2px 8px; border-radius:20px; margin-top:5px;
+}
+.s-ok { background:var(--emerald-soft); color:var(--emerald); }
+.s-warn { background:var(--amber-soft); color:var(--amber); }
+.s-crit { background:var(--red-soft); color:var(--red); }
+
+/* ══ LAYOUT GRID ══ */
+.row { display:grid; gap:14px; margin-bottom:14px; }
+.row-2-1 { grid-template-columns:2fr 1fr; }
+.row-3   { grid-template-columns:1fr 1fr 1fr; }
+.row-2   { grid-template-columns:1fr 1fr; }
+.row-full { grid-template-columns:1fr; }
+
+/* ══ CARD ══ */
+.card {
+  background:var(--surface); border:1.5px solid var(--border);
+  border-radius:var(--radius); padding:18px 20px; position:relative;
+  transition:background var(--transition), border-color .2s;
+  overflow:hidden;
+}
+.card.interactive { cursor:default; }
+.card-hd { margin-bottom:14px; }
+.card-title { font-size:13px; font-weight:700; text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
+.card-sub { font-family:'DM Mono',monospace; font-size:10px; color:var(--text3); }
+
+/* clickable chart overlay label */
+.chart-click-hint {
+  position:absolute; top:16px; right:16px;
+  font-family:'DM Mono',monospace; font-size:9px; letter-spacing:1px; text-transform:uppercase;
+  color:var(--text3); background:var(--surface2); border:1px solid var(--border);
+  padding:2px 7px; border-radius:4px; pointer-events:none;
+  transition:opacity .2s;
+}
+
+/* selected state on card */
+.card.has-selection { border-color:var(--teal); box-shadow:0 0 0 1px var(--teal) inset, 0 0 20px rgba(0,212,200,.08); }
+
+/* ══ CONTROL CHART LEGEND ══ */
+.ctrl-legend { display:flex; gap:14px; flex-wrap:wrap; margin-bottom:10px; }
+.ctrl-item { display:flex; align-items:center; gap:5px; font-size:11px; color:var(--text2); }
+.ctrl-dash { width:18px; height:2px; border-radius:1px; }
+.out-count { font-family:'DM Mono',monospace; font-size:11px; color:var(--red); font-weight:500; margin-left:auto; }
+
+/* ══ OPERATOR LIST ══ */
+.op-row { display:flex; align-items:center; gap:8px; padding:6px 0; border-bottom:1px solid var(--border); cursor:pointer; border-radius:6px; transition:background .15s; }
+.op-row:last-child { border-bottom:none; }
+.op-row:hover { background:var(--surface2); }
+.op-row.selected { background:var(--teal-soft); }
+.op-avatar { width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700; flex-shrink:0; }
+.op-name { font-size:12px; font-weight:600; min-width:55px; }
+.op-bar-bg { flex:1; height:5px; background:var(--border); border-radius:3px; overflow:hidden; }
+.op-bar-fill { height:100%; border-radius:3px; transition:width .5s ease; }
+.op-pct { font-family:'DM Mono',monospace; font-size:11px; color:var(--text2); min-width:42px; text-align:right; }
+.op-badge { font-family:'DM Mono',monospace; font-size:9px; padding:1px 6px; border-radius:10px; }
+
+/* ══ HEATMAP ══ */
+.heatmap-wrap { overflow-x:auto; }
+.heatmap {
+  display:grid; grid-template-columns:52px repeat(31,1fr);
+  gap:2px; font-family:'DM Mono',monospace; font-size:8px;
+  min-width:500px;
+}
+.hm-label { display:flex; align-items:center; color:var(--text3); font-size:8px; padding-right:4px; }
+.hm-header { display:flex; align-items:center; justify-content:center; color:var(--text3); }
+.hm-cell {
+  aspect-ratio:1; border-radius:3px; display:flex; align-items:center; justify-content:center;
+  font-size:7px; cursor:pointer; transition:transform .1s, outline .1s;
+  position:relative;
+}
+.hm-cell:hover { transform:scale(1.25); z-index:10; outline:2px solid var(--teal); }
+.hm-cell.selected { outline:2px solid var(--teal); z-index:5; }
+.hm-tooltip {
+  position:fixed; background:var(--surface); border:1px solid var(--border);
+  border-radius:8px; padding:8px 12px; font-size:11px; color:var(--text);
+  pointer-events:none; z-index:999; display:none;
+  box-shadow:0 8px 24px var(--shadow);
+}
+
+/* ══ PARETO ══ */
+.pareto-insight {
+  background:var(--amber-soft); border:1px solid rgba(245,158,11,.2);
+  border-radius:var(--radius-sm); padding:8px 12px; margin-bottom:10px;
+  font-size:11px; color:var(--amber); font-family:'DM Mono',monospace;
+}
+
+/* ══ TABLE ══ */
+.tbl-wrap { overflow-x:auto; max-height:260px; overflow-y:auto; }
+table { width:100%; border-collapse:collapse; font-family:'DM Mono',monospace; font-size:10.5px; }
+thead { position:sticky; top:0; z-index:2; }
+th { text-align:left; padding:7px 10px; background:var(--surface2); border-bottom:1.5px solid var(--border); color:var(--text3); font-size:8.5px; letter-spacing:1.5px; text-transform:uppercase; white-space:nowrap; }
+td { padding:6px 10px; border-bottom:1px solid rgba(30,45,70,.4); vertical-align:middle; color:var(--text2); }
+tr { cursor:pointer; transition:background .1s; }
+tr:hover td { background:var(--surface2); color:var(--text); }
+tr.selected td { background:var(--teal-soft); color:var(--teal); }
+.badge { display:inline-block; padding:2px 7px; border-radius:10px; font-size:9px; font-weight:600; text-transform:uppercase; }
+.b-ok { background:var(--emerald-soft); color:var(--emerald); }
+.b-warn { background:var(--amber-soft); color:var(--amber); }
+.b-crit { background:var(--red-soft); color:var(--red); }
+
+/* ══ FOOTER ══ */
+footer { text-align:center; padding:20px; font-family:'DM Mono',monospace; font-size:10px; color:var(--text3); border-top:1px solid var(--border); margin-top:4px; }
+
+/* ══ THEME TRANSITIONS ══ */
+.card, select, header, .filter-bar { transition: background var(--transition), border-color var(--transition), box-shadow var(--transition); }
+
+/* ══ RESPONSIVE ══ */
+@media(max-width:1200px) {
+  .kpi-grid { grid-template-columns:repeat(3,1fr); }
+  .row-2-1,.row-3 { grid-template-columns:1fr 1fr; }
+}
+@media(max-width:768px) {
+  main { padding:12px; }
+  header { padding:0 14px; }
+  .kpi-grid { grid-template-columns:1fr 1fr; }
+  .row-2-1,.row-3,.row-2 { grid-template-columns:1fr; }
+  .logo-period { display:none; }
+}
+
+/* ══ ANIMATIONS ══ */
+.card { animation:cardIn .35s ease both; }
+@keyframes cardIn { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+.kpi-card:nth-child(1){animation-delay:.05s}
+.kpi-card:nth-child(2){animation-delay:.1s}
+.kpi-card:nth-child(3){animation-delay:.15s}
+.kpi-card:nth-child(4){animation-delay:.2s}
+.kpi-card:nth-child(5){animation-delay:.25s}
+</style>
+</head>
+<body>
+
+<!-- TOOLTIP -->
+<div class="hm-tooltip" id="hm-tooltip"></div>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-mark">⬡</div>
+  <div>
+    <div class="logo-text">RV - Suluções em BI</div>
+  </div>
+  <div class="logo-period">Janeiro 2026 · 332 registros</div>
+
+  <div class="hdr-spacer"></div>
+
+  <!-- Active filter pills -->
+  <div class="active-filters" id="active-filters"></div>
+  <button class="clear-all-btn" id="clear-all-btn" onclick="clearAllFilters()">✕ Limpar tudo</button>
+
+  <button class="theme-toggle" id="theme-toggle" title="Alternar tema" onclick="toggleTheme()">🌙</button>
+</header>
+
+<!-- MAIN -->
+<main>
+
+  <!-- Selection bar -->
+  <div class="selection-bar" id="sel-bar">
+    <span id="sel-text">Filtro ativo nos gráficos</span>
+    <button class="sel-clear" onclick="clearAllFilters()">✕ Limpar seleção</button>
+  </div>
+
+  <!-- FILTER BAR -->
+  <div class="filter-bar">
+    <div class="filter-group">
+      <span class="filter-label">Turno</span>
+      <select id="f-turno" onchange="onSelectChange(this,'Turno')"><option value="">Todos os Turnos</option></select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Linha</span>
+      <select id="f-linha" onchange="onSelectChange(this,'Linha')"><option value="">Todas as Linhas</option></select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Máquina</span>
+      <select id="f-maquina" onchange="onSelectChange(this,'Máquina')"><option value="">Todas as Máquinas</option></select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Produto</span>
+      <select id="f-produto" onchange="onSelectChange(this,'Produto')"><option value="">Todos os Produtos</option></select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Operador</span>
+      <select id="f-operador" onchange="onSelectChange(this,'Operador')"><option value="">Todos os Operadores</option></select>
+    </div>
+    <div class="filter-group">
+      <span class="filter-label">Semana</span>
+      <select id="f-semana" onchange="onSelectChange(this,'Semana')"><option value="">Todo o Período</option></select>
+    </div>
+    <button class="reset-btn" onclick="clearAllFilters()">↺ Resetar</button>
+  </div>
+
+  <!-- KPIs -->
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-color:var(--teal)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">📦</div>
+      <div class="kpi-label">Total Produzido</div>
+      <div class="kpi-value" id="kv-total">—</div>
+      <div class="kpi-sub" id="ks-total"></div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:var(--emerald)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">✅</div>
+      <div class="kpi-label">First Pass Yield</div>
+      <div class="kpi-value" id="kv-fpy">—</div>
+      <div id="kb-fpy" class="status-badge">—</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:var(--red)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">🚫</div>
+      <div class="kpi-label">Taxa de Rejeição</div>
+      <div class="kpi-value" id="kv-rej">—</div>
+      <div id="kb-rej" class="status-badge">—</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:var(--amber)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">⏱</div>
+      <div class="kpi-label">Tempo de Parada</div>
+      <div class="kpi-value" id="kv-par">—</div>
+      <div class="kpi-sub">min totais</div>
+    </div>
+    <div class="kpi-card" style="--kpi-color:var(--violet)">
+      <div class="kpi-accent"></div>
+      <div class="kpi-icon">⚙️</div>
+      <div class="kpi-label">OEE Simplificado</div>
+      <div class="kpi-value" id="kv-oee">—</div>
+      <div id="kb-oee" class="status-badge">—</div>
+    </div>
+  </div>
+
+  <!-- ROW 1: Daily + Pareto -->
+  <div class="row row-2-1">
+    <div class="card interactive" id="card-daily">
+      <div class="card-hd">
+        <div class="card-title">Produção Diária</div>
+        <div class="card-sub">Quantidade Boa vs. Refugada · clique nas barras para filtrar</div>
+      </div>
+      <div class="chart-click-hint">CLICÁVEL</div>
+      <canvas id="ch-daily" height="105"></canvas>
+    </div>
+    <div class="card interactive" id="card-pareto">
+      <div class="card-hd">
+        <div class="card-title">Pareto de Paradas</div>
+        <div class="card-sub">Top motivos · 80/20</div>
+      </div>
+      <div class="pareto-insight" id="pareto-insight"></div>
+      <canvas id="ch-pareto" height="180"></canvas>
+    </div>
+  </div>
+
+  <!-- ROW 2: Control chart full width -->
+  <div class="row row-full">
+    <div class="card" id="card-cep">
+      <div class="card-hd" style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap">
+        <div>
+          <div class="card-title">Carta de Controle (CEP) — Taxa de Rejeição por Registro</div>
+          <div class="card-sub">Limites UCL / LCL baseados em média ± 3σ · pontos fora de controle destacados em vermelho</div>
+        </div>
+        <div class="ctrl-legend" style="margin-bottom:0;margin-left:auto">
+          <div class="ctrl-item"><div class="ctrl-dash" style="background:var(--teal)"></div>Rejeição</div>
+          <div class="ctrl-item"><div class="ctrl-dash" style="background:var(--red);border-top:2px dashed var(--red);height:0"></div>UCL</div>
+          <div class="ctrl-item"><div class="ctrl-dash" style="background:var(--amber);border-top:2px dashed var(--amber);height:0"></div>Média</div>
+          <div class="ctrl-item"><div class="ctrl-dash" style="background:var(--emerald);border-top:2px dashed var(--emerald);height:0"></div>LCL</div>
+          <div class="out-count" id="cep-out-count"></div>
+        </div>
+      </div>
+      <canvas id="ch-cep" height="70"></canvas>
+    </div>
+  </div>
+
+  <!-- ROW 3: Máquina + Turno + Produto -->
+  <div class="row row-3">
+    <div class="card interactive" id="card-maq">
+      <div class="card-hd">
+        <div class="card-title">Por Máquina</div>
+        <div class="card-sub">Refugo total · clique para filtrar</div>
+      </div>
+      <div class="chart-click-hint">CLICÁVEL</div>
+      <canvas id="ch-maq" height="180"></canvas>
+    </div>
+    <div class="card interactive" id="card-turno">
+      <div class="card-hd">
+        <div class="card-title">FPY por Turno</div>
+        <div class="card-sub">First Pass Yield médio · clique para filtrar</div>
+      </div>
+      <div class="chart-click-hint">CLICÁVEL</div>
+      <canvas id="ch-turno" height="180"></canvas>
+    </div>
+    <div class="card interactive" id="card-prod">
+      <div class="card-hd">
+        <div class="card-title">Mix de Produção</div>
+        <div class="card-sub">Distribuição por produto · clique para filtrar</div>
+      </div>
+      <div class="chart-click-hint">CLICÁVEL</div>
+      <canvas id="ch-prod" height="180"></canvas>
+    </div>
+  </div>
+
+  <!-- ROW 4: Operators + Heatmap -->
+  <div class="row row-2">
+    <div class="card" id="card-ops">
+      <div class="card-hd">
+        <div class="card-title">Ranking de Operadores</div>
+        <div class="card-sub">FPY por operador · clique para filtrar</div>
+      </div>
+      <div id="op-list"></div>
+    </div>
+    <div class="card" id="card-heat">
+      <div class="card-hd">
+        <div class="card-title">Mapa de Calor — Rejeição</div>
+        <div class="card-sub">Intensidade por dia × turno · clique para filtrar</div>
+      </div>
+      <div class="heatmap-wrap">
+        <div class="heatmap" id="heatmap"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ROW 5: Motivos + Tabela críticos -->
+  <div class="row row-2">
+    <div class="card interactive" id="card-motivos">
+      <div class="card-hd">
+        <div class="card-title">Tempo de Parada por Motivo</div>
+        <div class="card-sub">Minutos acumulados · clique para filtrar</div>
+      </div>
+      <div class="chart-click-hint">CLICÁVEL</div>
+      <canvas id="ch-motivos" height="200"></canvas>
+    </div>
+    <div class="card" id="card-table">
+      <div class="card-hd">
+        <div class="card-title">Ocorrências Críticas</div>
+        <div class="card-sub">Top registros com maior taxa de refugo · clique para detalhar</div>
+      </div>
+      <div class="tbl-wrap">
+        <table id="tbl-crit">
+          <thead><tr>
+            <th>Data</th><th>Turno</th><th>Máquina</th><th>Operador</th><th>Motivo</th><th>Refugo</th><th>Taxa</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+<footer>RV Soluções em BI - Dashboard versão de exemplo · Março 2026</footer>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// DATA — 332 registros compactados
+// ═══════════════════════════════════════════════════════════
+const DATA = [{"d":"2026-01-01","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":9,"mot":"Setup","tot":88,"boa":85,"ref":3},{"d":"2026-01-01","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":88,"boa":87,"ref":1},{"d":"2026-01-01","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":11,"mot":"Manutenção Corretiva","tot":80,"boa":73,"ref":7},{"d":"2026-01-01","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":109,"boa":104,"ref":5},{"d":"2026-01-01","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":123,"boa":123,"ref":0},{"d":"2026-01-01","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":8,"mot":"Falta de Material","tot":105,"boa":98,"ref":7},{"d":"2026-01-01","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":8,"mot":"Setup","tot":70,"boa":70,"ref":0},{"d":"2026-01-01","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":82,"boa":73,"ref":9},{"d":"2026-01-01","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":28,"mot":"Problema Elétrico","tot":53,"boa":9,"ref":44},{"d":"2026-01-01","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":6,"mot":"Setup","tot":95,"boa":92,"ref":3},{"d":"2026-01-01","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":93,"boa":92,"ref":1},{"d":"2026-01-01","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":4,"mot":"Ajuste Rápido","tot":86,"boa":86,"ref":0},{"d":"2026-01-02","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":122,"boa":118,"ref":4},{"d":"2026-01-02","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":6,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-02","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":3,"mot":"Setup Pós Manutenção","tot":121,"boa":119,"ref":2},{"d":"2026-01-02","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":86,"boa":84,"ref":2},{"d":"2026-01-02","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":24,"mot":"Falta de Componente Secundário","tot":60,"boa":60,"ref":0},{"d":"2026-01-02","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":107,"boa":104,"ref":3},{"d":"2026-01-02","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":6,"mot":"Limpeza","tot":94,"boa":94,"ref":0},{"d":"2026-01-02","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":118,"boa":113,"ref":5},{"d":"2026-01-02","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":14,"mot":"Quebra Ferramenta","tot":79,"boa":61,"ref":18},{"d":"2026-01-02","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":86,"boa":86,"ref":0},{"d":"2026-01-02","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":22,"mot":"Falta Operador Treinado","tot":56,"boa":49,"ref":7},{"d":"2026-01-03","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":5,"mot":"Setup Início Turno","tot":97,"boa":94,"ref":3},{"d":"2026-01-03","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":91,"boa":91,"ref":0},{"d":"2026-01-03","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup","tot":86,"boa":83,"ref":3},{"d":"2026-01-03","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":11,"mot":"Manutenção Corretiva","tot":71,"boa":64,"ref":7},{"d":"2026-01-03","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":119,"boa":116,"ref":3},{"d":"2026-01-03","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":9,"mot":"Setup","tot":80,"boa":80,"ref":0},{"d":"2026-01-03","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":30,"mot":"Problema Elétrico","tot":52,"boa":5,"ref":47},{"d":"2026-01-03","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":9,"mot":"Setup","tot":84,"boa":81,"ref":3},{"d":"2026-01-03","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":91,"boa":91,"ref":0},{"d":"2026-01-04","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":9,"mot":"Setup","tot":86,"boa":84,"ref":2},{"d":"2026-01-04","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":98,"boa":97,"ref":1},{"d":"2026-01-04","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":10,"mot":"Manutenção Corretiva","tot":70,"boa":64,"ref":6},{"d":"2026-01-04","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":102,"boa":99,"ref":3},{"d":"2026-01-04","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":123,"boa":123,"ref":0},{"d":"2026-01-04","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":3,"mot":"Falta de Material","tot":93,"boa":86,"ref":7},{"d":"2026-01-04","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":11,"mot":"Setup","tot":68,"boa":68,"ref":0},{"d":"2026-01-04","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":87,"boa":78,"ref":9},{"d":"2026-01-04","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":37,"mot":"Problema Elétrico","tot":54,"boa":35,"ref":19},{"d":"2026-01-04","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":6,"mot":"Setup","tot":90,"boa":88,"ref":2},{"d":"2026-01-04","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":107,"boa":106,"ref":1},{"d":"2026-01-04","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":102,"boa":102,"ref":0},{"d":"2026-01-05","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":124,"boa":116,"ref":8},{"d":"2026-01-05","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":12,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-05","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":2,"mot":"Setup Pós Manutenção","tot":99,"boa":95,"ref":4},{"d":"2026-01-05","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":86,"boa":70,"ref":16},{"d":"2026-01-05","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":17,"mot":"Falta de Componente Secundário","tot":67,"boa":67,"ref":0},{"d":"2026-01-05","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":105,"boa":103,"ref":2},{"d":"2026-01-05","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":5,"mot":"Limpeza","tot":87,"boa":87,"ref":0},{"d":"2026-01-05","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":126,"boa":118,"ref":8},{"d":"2026-01-05","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":14,"mot":"Quebra Ferramenta","tot":75,"boa":60,"ref":15},{"d":"2026-01-05","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":79,"boa":79,"ref":0},{"d":"2026-01-05","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":31,"mot":"Falta Operador Treinado","tot":56,"boa":38,"ref":18},{"d":"2026-01-06","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup Início Turno","tot":88,"boa":86,"ref":2},{"d":"2026-01-06","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":105,"boa":105,"ref":0},{"d":"2026-01-06","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup","tot":97,"boa":95,"ref":2},{"d":"2026-01-06","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":10,"mot":"Manutenção Corretiva","tot":77,"boa":72,"ref":5},{"d":"2026-01-06","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":119,"boa":112,"ref":7},{"d":"2026-01-06","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":6,"mot":"Setup","tot":77,"boa":77,"ref":0},{"d":"2026-01-06","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":37,"mot":"Problema Elétrico","tot":51,"boa":13,"ref":38},{"d":"2026-01-06","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":9,"mot":"Setup","tot":97,"boa":95,"ref":2},{"d":"2026-01-06","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":105,"boa":105,"ref":0},{"d":"2026-01-07","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":8,"mot":"Setup","tot":98,"boa":96,"ref":2},{"d":"2026-01-07","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":93,"boa":92,"ref":1},{"d":"2026-01-07","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":18,"mot":"Manutenção Corretiva","tot":70,"boa":64,"ref":6},{"d":"2026-01-07","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":113,"boa":106,"ref":7},{"d":"2026-01-07","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":127,"boa":127,"ref":0},{"d":"2026-01-07","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":6,"mot":"Falta de Material","tot":97,"boa":94,"ref":3},{"d":"2026-01-07","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":8,"mot":"Setup","tot":71,"boa":71,"ref":0},{"d":"2026-01-07","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":81,"boa":74,"ref":7},{"d":"2026-01-07","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":37,"mot":"Problema Elétrico","tot":53,"boa":0,"ref":53},{"d":"2026-01-07","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":7,"mot":"Setup","tot":93,"boa":91,"ref":2},{"d":"2026-01-07","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":106,"boa":105,"ref":1},{"d":"2026-01-07","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":87,"boa":87,"ref":0},{"d":"2026-01-08","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":115,"boa":109,"ref":6},{"d":"2026-01-08","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":6,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-08","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":2,"mot":"Setup Pós Manutenção","tot":121,"boa":119,"ref":2},{"d":"2026-01-08","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":73,"boa":70,"ref":3},{"d":"2026-01-08","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":19,"mot":"Falta de Componente Secundário","tot":69,"boa":69,"ref":0},{"d":"2026-01-08","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":90,"boa":87,"ref":3},{"d":"2026-01-08","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":8,"mot":"Limpeza","tot":96,"boa":96,"ref":0},{"d":"2026-01-08","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":131,"boa":127,"ref":4},{"d":"2026-01-08","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":12,"mot":"Quebra Ferramenta","tot":86,"boa":79,"ref":7},{"d":"2026-01-08","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":73,"boa":73,"ref":0},{"d":"2026-01-08","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":29,"mot":"Falta Operador Treinado","tot":60,"boa":39,"ref":21},{"d":"2026-01-09","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup Início Turno","tot":91,"boa":89,"ref":2},{"d":"2026-01-09","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":101,"boa":101,"ref":0},{"d":"2026-01-09","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":9,"mot":"Setup","tot":86,"boa":84,"ref":2},{"d":"2026-01-09","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":14,"mot":"Manutenção Corretiva","tot":77,"boa":71,"ref":6},{"d":"2026-01-09","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":103,"boa":95,"ref":8},{"d":"2026-01-09","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":9,"mot":"Setup","tot":82,"boa":82,"ref":0},{"d":"2026-01-09","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":32,"mot":"Problema Elétrico","tot":50,"boa":33,"ref":17},{"d":"2026-01-09","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":9,"mot":"Setup","tot":87,"boa":84,"ref":3},{"d":"2026-01-09","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":87,"boa":87,"ref":0},{"d":"2026-01-10","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup","tot":95,"boa":93,"ref":2},{"d":"2026-01-10","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":100,"boa":99,"ref":1},{"d":"2026-01-10","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":16,"mot":"Manutenção Corretiva","tot":77,"boa":72,"ref":5},{"d":"2026-01-10","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":114,"boa":110,"ref":4},{"d":"2026-01-10","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":112,"boa":112,"ref":0},{"d":"2026-01-10","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":4,"mot":"Falta de Material","tot":88,"boa":83,"ref":5},{"d":"2026-01-10","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":8,"mot":"Setup","tot":68,"boa":68,"ref":0},{"d":"2026-01-10","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":73,"boa":65,"ref":8},{"d":"2026-01-10","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":42,"mot":"Problema Elétrico","tot":49,"boa":0,"ref":49},{"d":"2026-01-10","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":5,"mot":"Setup","tot":99,"boa":96,"ref":3},{"d":"2026-01-10","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":103,"boa":102,"ref":1},{"d":"2026-01-10","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":89,"boa":89,"ref":0},{"d":"2026-01-11","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":116,"boa":112,"ref":4},{"d":"2026-01-11","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":9,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-11","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":2,"mot":"Setup Pós Manutenção","tot":99,"boa":98,"ref":1},{"d":"2026-01-11","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":86,"boa":79,"ref":7},{"d":"2026-01-11","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":15,"mot":"Falta de Componente Secundário","tot":69,"boa":69,"ref":0},{"d":"2026-01-11","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":97,"boa":94,"ref":3},{"d":"2026-01-11","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":6,"mot":"Limpeza","tot":89,"boa":89,"ref":0},{"d":"2026-01-11","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":114,"boa":107,"ref":7},{"d":"2026-01-11","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":17,"mot":"Quebra Ferramenta","tot":80,"boa":71,"ref":9},{"d":"2026-01-11","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":74,"boa":74,"ref":0},{"d":"2026-01-11","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":31,"mot":"Falta Operador Treinado","tot":63,"boa":47,"ref":16},{"d":"2026-01-12","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup Início Turno","tot":94,"boa":91,"ref":3},{"d":"2026-01-12","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":92,"boa":92,"ref":0},{"d":"2026-01-12","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":5,"mot":"Setup","tot":82,"boa":80,"ref":2},{"d":"2026-01-12","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":14,"mot":"Manutenção Corretiva","tot":78,"boa":73,"ref":5},{"d":"2026-01-12","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":120,"boa":115,"ref":5},{"d":"2026-01-12","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":7,"mot":"Setup","tot":72,"boa":72,"ref":0},{"d":"2026-01-12","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":26,"mot":"Problema Elétrico","tot":51,"boa":30,"ref":21},{"d":"2026-01-12","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":6,"mot":"Setup","tot":98,"boa":96,"ref":2},{"d":"2026-01-12","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":96,"boa":96,"ref":0},{"d":"2026-01-13","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":9,"mot":"Setup","tot":89,"boa":86,"ref":3},{"d":"2026-01-13","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":91,"boa":90,"ref":1},{"d":"2026-01-13","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":17,"mot":"Manutenção Corretiva","tot":69,"boa":63,"ref":6},{"d":"2026-01-13","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":102,"boa":99,"ref":3},{"d":"2026-01-13","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":119,"boa":119,"ref":0},{"d":"2026-01-13","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":9,"mot":"Falta de Material","tot":86,"boa":80,"ref":6},{"d":"2026-01-13","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":9,"mot":"Setup","tot":80,"boa":80,"ref":0},{"d":"2026-01-13","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":72,"boa":54,"ref":18},{"d":"2026-01-13","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":40,"mot":"Problema Elétrico","tot":54,"boa":0,"ref":54},{"d":"2026-01-13","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":7,"mot":"Setup","tot":99,"boa":97,"ref":2},{"d":"2026-01-13","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":103,"boa":102,"ref":1},{"d":"2026-01-13","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":4,"mot":"Ajuste Rápido","tot":90,"boa":90,"ref":0},{"d":"2026-01-14","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":114,"boa":110,"ref":4},{"d":"2026-01-14","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":14,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-14","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":1,"mot":"Setup Pós Manutenção","tot":118,"boa":117,"ref":1},{"d":"2026-01-14","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":78,"boa":65,"ref":13},{"d":"2026-01-14","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":17,"mot":"Falta de Componente Secundário","tot":70,"boa":70,"ref":0},{"d":"2026-01-14","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":110,"boa":108,"ref":2},{"d":"2026-01-14","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":8,"mot":"Limpeza","tot":95,"boa":95,"ref":0},{"d":"2026-01-14","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":117,"boa":111,"ref":6},{"d":"2026-01-14","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":11,"mot":"Quebra Ferramenta","tot":85,"boa":72,"ref":13},{"d":"2026-01-14","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":83,"boa":83,"ref":0},{"d":"2026-01-14","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":23,"mot":"Falta Operador Treinado","tot":62,"boa":31,"ref":31},{"d":"2026-01-15","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":4,"mot":"Setup Início Turno","tot":85,"boa":82,"ref":3},{"d":"2026-01-15","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":97,"boa":97,"ref":0},{"d":"2026-01-15","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":7,"mot":"Setup","tot":95,"boa":92,"ref":3},{"d":"2026-01-15","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":13,"mot":"Manutenção Corretiva","tot":82,"boa":77,"ref":5},{"d":"2026-01-15","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":107,"boa":102,"ref":5},{"d":"2026-01-15","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":6,"mot":"Setup","tot":78,"boa":78,"ref":0},{"d":"2026-01-15","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":29,"mot":"Problema Elétrico","tot":50,"boa":0,"ref":50},{"d":"2026-01-15","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":8,"mot":"Setup","tot":87,"boa":84,"ref":3},{"d":"2026-01-15","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":93,"boa":93,"ref":0},{"d":"2026-01-16","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":9,"mot":"Setup","tot":95,"boa":93,"ref":2},{"d":"2026-01-16","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":99,"boa":98,"ref":1},{"d":"2026-01-16","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":15,"mot":"Manutenção Corretiva","tot":69,"boa":63,"ref":6},{"d":"2026-01-16","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":120,"boa":117,"ref":3},{"d":"2026-01-16","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":106,"boa":106,"ref":0},{"d":"2026-01-16","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":6,"mot":"Falta de Material","tot":88,"boa":82,"ref":6},{"d":"2026-01-16","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":6,"mot":"Setup","tot":81,"boa":81,"ref":0},{"d":"2026-01-16","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":81,"boa":75,"ref":6},{"d":"2026-01-16","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":32,"mot":"Problema Elétrico","tot":45,"boa":0,"ref":45},{"d":"2026-01-16","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":8,"mot":"Setup","tot":98,"boa":96,"ref":2},{"d":"2026-01-16","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":101,"boa":100,"ref":1},{"d":"2026-01-16","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":87,"boa":87,"ref":0},{"d":"2026-01-17","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":128,"boa":124,"ref":4},{"d":"2026-01-17","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":11,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-17","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":3,"mot":"Setup Pós Manutenção","tot":99,"boa":95,"ref":4},{"d":"2026-01-17","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":83,"boa":77,"ref":6},{"d":"2026-01-17","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":20,"mot":"Falta de Componente Secundário","tot":67,"boa":67,"ref":0},{"d":"2026-01-17","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":110,"boa":108,"ref":2},{"d":"2026-01-17","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":10,"mot":"Limpeza","tot":96,"boa":96,"ref":0},{"d":"2026-01-17","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":120,"boa":115,"ref":5},{"d":"2026-01-17","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":20,"mot":"Quebra Ferramenta","tot":82,"boa":69,"ref":13},{"d":"2026-01-17","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":82,"boa":82,"ref":0},{"d":"2026-01-17","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":17,"mot":"Falta Operador Treinado","tot":56,"boa":0,"ref":56},{"d":"2026-01-18","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup Início Turno","tot":94,"boa":92,"ref":2},{"d":"2026-01-18","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":108,"boa":108,"ref":0},{"d":"2026-01-18","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup","tot":93,"boa":90,"ref":3},{"d":"2026-01-18","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":14,"mot":"Manutenção Corretiva","tot":75,"boa":70,"ref":5},{"d":"2026-01-18","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":100,"boa":96,"ref":4},{"d":"2026-01-18","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":7,"mot":"Setup","tot":77,"boa":77,"ref":0},{"d":"2026-01-18","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":49,"mot":"Problema Elétrico","tot":50,"boa":37,"ref":13},{"d":"2026-01-18","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":9,"mot":"Setup","tot":94,"boa":91,"ref":3},{"d":"2026-01-18","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":86,"boa":86,"ref":0},{"d":"2026-01-19","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":5,"mot":"Setup","tot":99,"boa":97,"ref":2},{"d":"2026-01-19","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":96,"boa":95,"ref":1},{"d":"2026-01-19","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":20,"mot":"Manutenção Corretiva","tot":69,"boa":63,"ref":6},{"d":"2026-01-19","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":100,"boa":95,"ref":5},{"d":"2026-01-19","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":109,"boa":109,"ref":0},{"d":"2026-01-19","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":5,"mot":"Falta de Material","tot":86,"boa":80,"ref":6},{"d":"2026-01-19","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":7,"mot":"Setup","tot":72,"boa":72,"ref":0},{"d":"2026-01-19","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":71,"boa":66,"ref":5},{"d":"2026-01-19","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":59,"mot":"Problema Elétrico","tot":50,"boa":0,"ref":50},{"d":"2026-01-19","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":8,"mot":"Setup","tot":94,"boa":92,"ref":2},{"d":"2026-01-19","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":98,"boa":97,"ref":1},{"d":"2026-01-19","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":91,"boa":91,"ref":0},{"d":"2026-01-20","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":109,"boa":101,"ref":8},{"d":"2026-01-20","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":4,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-20","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":2,"mot":"Setup Pós Manutenção","tot":108,"boa":106,"ref":2},{"d":"2026-01-20","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":86,"boa":78,"ref":8},{"d":"2026-01-20","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":11,"mot":"Falta de Componente Secundário","tot":67,"boa":67,"ref":0},{"d":"2026-01-20","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":103,"boa":100,"ref":3},{"d":"2026-01-20","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":5,"mot":"Limpeza","tot":91,"boa":91,"ref":0},{"d":"2026-01-20","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":117,"boa":112,"ref":5},{"d":"2026-01-20","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":9,"mot":"Quebra Ferramenta","tot":73,"boa":66,"ref":7},{"d":"2026-01-20","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":82,"boa":82,"ref":0},{"d":"2026-01-20","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":23,"mot":"Falta Operador Treinado","tot":63,"boa":56,"ref":7},{"d":"2026-01-21","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup Início Turno","tot":96,"boa":94,"ref":2},{"d":"2026-01-21","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":91,"boa":91,"ref":0},{"d":"2026-01-21","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":9,"mot":"Setup","tot":81,"boa":78,"ref":3},{"d":"2026-01-21","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":11,"mot":"Manutenção Corretiva","tot":83,"boa":77,"ref":6},{"d":"2026-01-21","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":113,"boa":107,"ref":6},{"d":"2026-01-21","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":8,"mot":"Setup","tot":80,"boa":80,"ref":0},{"d":"2026-01-21","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":26,"mot":"Problema Elétrico","tot":49,"boa":0,"ref":49},{"d":"2026-01-21","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":6,"mot":"Setup","tot":100,"boa":98,"ref":2},{"d":"2026-01-21","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":99,"boa":99,"ref":0},{"d":"2026-01-22","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":8,"mot":"Setup","tot":86,"boa":84,"ref":2},{"d":"2026-01-22","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":96,"boa":95,"ref":1},{"d":"2026-01-22","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":16,"mot":"Manutenção Corretiva","tot":68,"boa":61,"ref":7},{"d":"2026-01-22","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":102,"boa":98,"ref":4},{"d":"2026-01-22","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":125,"boa":125,"ref":0},{"d":"2026-01-22","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":8,"mot":"Falta de Material","tot":103,"boa":97,"ref":6},{"d":"2026-01-22","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":10,"mot":"Setup","tot":77,"boa":77,"ref":0},{"d":"2026-01-22","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":73,"boa":64,"ref":9},{"d":"2026-01-22","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":47,"mot":"Problema Elétrico","tot":48,"boa":30,"ref":18},{"d":"2026-01-22","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":7,"mot":"Setup","tot":90,"boa":88,"ref":2},{"d":"2026-01-22","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":107,"boa":106,"ref":1},{"d":"2026-01-22","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":96,"boa":96,"ref":0},{"d":"2026-01-23","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":124,"boa":120,"ref":4},{"d":"2026-01-23","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":9,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-23","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":2,"mot":"Setup Pós Manutenção","tot":108,"boa":105,"ref":3},{"d":"2026-01-23","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":86,"boa":75,"ref":11},{"d":"2026-01-23","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":14,"mot":"Falta de Componente Secundário","tot":64,"boa":64,"ref":0},{"d":"2026-01-23","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":90,"boa":88,"ref":2},{"d":"2026-01-23","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":9,"mot":"Limpeza","tot":86,"boa":86,"ref":0},{"d":"2026-01-23","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":124,"boa":119,"ref":5},{"d":"2026-01-23","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":13,"mot":"Quebra Ferramenta","tot":76,"boa":66,"ref":10},{"d":"2026-01-23","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":77,"boa":77,"ref":0},{"d":"2026-01-23","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":23,"mot":"Falta Operador Treinado","tot":60,"boa":7,"ref":53},{"d":"2026-01-24","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup Início Turno","tot":101,"boa":98,"ref":3},{"d":"2026-01-24","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":91,"boa":91,"ref":0},{"d":"2026-01-24","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":10,"mot":"Setup","tot":87,"boa":85,"ref":2},{"d":"2026-01-24","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":16,"mot":"Manutenção Corretiva","tot":75,"boa":68,"ref":7},{"d":"2026-01-24","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":100,"boa":94,"ref":6},{"d":"2026-01-24","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":12,"mot":"Setup","tot":69,"boa":69,"ref":0},{"d":"2026-01-24","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":31,"mot":"Problema Elétrico","tot":48,"boa":0,"ref":48},{"d":"2026-01-24","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":9,"mot":"Setup","tot":83,"boa":81,"ref":2},{"d":"2026-01-24","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":99,"boa":99,"ref":0},{"d":"2026-01-25","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":8,"mot":"Setup","tot":82,"boa":80,"ref":2},{"d":"2026-01-25","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":100,"boa":99,"ref":1},{"d":"2026-01-25","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":15,"mot":"Manutenção Corretiva","tot":72,"boa":67,"ref":5},{"d":"2026-01-25","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":121,"boa":118,"ref":3},{"d":"2026-01-25","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":111,"boa":111,"ref":0},{"d":"2026-01-25","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":4,"mot":"Falta de Material","tot":99,"boa":94,"ref":5},{"d":"2026-01-25","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":8,"mot":"Setup","tot":77,"boa":77,"ref":0},{"d":"2026-01-25","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":79,"boa":75,"ref":4},{"d":"2026-01-25","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":39,"mot":"Problema Elétrico","tot":53,"boa":0,"ref":53},{"d":"2026-01-25","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":7,"mot":"Setup","tot":91,"boa":88,"ref":3},{"d":"2026-01-25","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":103,"boa":102,"ref":1},{"d":"2026-01-25","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":94,"boa":94,"ref":0},{"d":"2026-01-26","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":108,"boa":102,"ref":6},{"d":"2026-01-26","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":12,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-26","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":1,"mot":"Setup Pós Manutenção","tot":109,"boa":108,"ref":1},{"d":"2026-01-26","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":83,"boa":74,"ref":9},{"d":"2026-01-26","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":11,"mot":"Falta de Componente Secundário","tot":65,"boa":65,"ref":0},{"d":"2026-01-26","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":96,"boa":93,"ref":3},{"d":"2026-01-26","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":8,"mot":"Limpeza","tot":86,"boa":86,"ref":0},{"d":"2026-01-26","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":107,"boa":101,"ref":6},{"d":"2026-01-26","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":9,"mot":"Quebra Ferramenta","tot":86,"boa":73,"ref":13},{"d":"2026-01-26","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":81,"boa":81,"ref":0},{"d":"2026-01-26","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":32,"mot":"Falta Operador Treinado","tot":64,"boa":44,"ref":20},{"d":"2026-01-27","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":7,"mot":"Setup Início Turno","tot":93,"boa":91,"ref":2},{"d":"2026-01-27","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":102,"boa":102,"ref":0},{"d":"2026-01-27","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":8,"mot":"Setup","tot":86,"boa":84,"ref":2},{"d":"2026-01-27","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":12,"mot":"Manutenção Corretiva","tot":71,"boa":65,"ref":6},{"d":"2026-01-27","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":3,"mot":"Ajuste Ferramenta","tot":118,"boa":114,"ref":4},{"d":"2026-01-27","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":7,"mot":"Setup","tot":76,"boa":76,"ref":0},{"d":"2026-01-27","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":40,"mot":"Problema Elétrico","tot":51,"boa":0,"ref":51},{"d":"2026-01-27","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":8,"mot":"Setup","tot":87,"boa":85,"ref":2},{"d":"2026-01-27","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":91,"boa":91,"ref":0},{"d":"2026-01-28","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup","tot":86,"boa":83,"ref":3},{"d":"2026-01-28","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":97,"boa":96,"ref":1},{"d":"2026-01-28","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":15,"mot":"Manutenção Corretiva","tot":81,"boa":74,"ref":7},{"d":"2026-01-28","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":108,"boa":103,"ref":5},{"d":"2026-01-28","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":110,"boa":110,"ref":0},{"d":"2026-01-28","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":3,"mot":"Falta de Material","tot":87,"boa":79,"ref":8},{"d":"2026-01-28","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":10,"mot":"Setup","tot":69,"boa":69,"ref":0},{"d":"2026-01-28","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":73,"boa":30,"ref":43},{"d":"2026-01-28","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":38,"mot":"Problema Elétrico","tot":50,"boa":30,"ref":20},{"d":"2026-01-28","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":7,"mot":"Setup","tot":94,"boa":91,"ref":3},{"d":"2026-01-28","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":98,"boa":97,"ref":1},{"d":"2026-01-28","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":3,"mot":"Ajuste Rápido","tot":91,"boa":91,"ref":0},{"d":"2026-01-29","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Paulo","par":0,"mot":"Nenhuma","tot":115,"boa":109,"ref":6},{"d":"2026-01-29","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":18,"mot":"Manutenção Preventiva Programada","tot":0,"boa":0,"ref":0},{"d":"2026-01-29","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Davi","par":2,"mot":"Setup Pós Manutenção","tot":103,"boa":100,"ref":3},{"d":"2026-01-29","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"João","par":0,"mot":"Nenhuma","tot":87,"boa":79,"ref":8},{"d":"2026-01-29","t":"Manhã","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Anna","par":15,"mot":"Falta de Componente Secundário","tot":62,"boa":62,"ref":0},{"d":"2026-01-29","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Lúcia","par":0,"mot":"Nenhuma","tot":93,"boa":91,"ref":2},{"d":"2026-01-29","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Mariana","par":6,"mot":"Limpeza","tot":97,"boa":97,"ref":0},{"d":"2026-01-29","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Jorge","par":0,"mot":"Nenhuma","tot":118,"boa":112,"ref":6},{"d":"2026-01-29","t":"Tarde","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Lúcia","par":12,"mot":"Quebra Ferramenta","tot":77,"boa":67,"ref":10},{"d":"2026-01-29","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":0,"mot":"Nenhuma","tot":78,"boa":78,"ref":0},{"d":"2026-01-29","t":"Noite","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"José","par":31,"mot":"Falta Operador Treinado","tot":63,"boa":0,"ref":63},{"d":"2026-01-30","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":6,"mot":"Setup Início Turno","tot":102,"boa":100,"ref":2},{"d":"2026-01-30","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":105,"boa":105,"ref":0},{"d":"2026-01-30","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":10,"mot":"Setup","tot":90,"boa":88,"ref":2},{"d":"2026-01-30","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":8,"mot":"Manutenção Corretiva","tot":71,"boa":66,"ref":5},{"d":"2026-01-30","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":1,"mot":"Ajuste Ferramenta","tot":110,"boa":105,"ref":5},{"d":"2026-01-30","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":8,"mot":"Setup","tot":71,"boa":71,"ref":0},{"d":"2026-01-30","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":52,"mot":"Problema Elétrico","tot":51,"boa":0,"ref":51},{"d":"2026-01-30","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":7,"mot":"Setup","tot":87,"boa":85,"ref":2},{"d":"2026-01-30","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":4,"mot":"Ajuste Rápido","tot":90,"boa":90,"ref":0},{"d":"2026-01-31","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":7,"mot":"Setup","tot":97,"boa":95,"ref":2},{"d":"2026-01-31","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Paulo","par":0,"mot":"Nenhuma","tot":106,"boa":105,"ref":1},{"d":"2026-01-31","t":"Manhã","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Davi","par":10,"mot":"Manutenção Corretiva","tot":76,"boa":71,"ref":5},{"d":"2026-01-31","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":2,"mot":"Ajuste Ferramenta","tot":108,"boa":103,"ref":5},{"d":"2026-01-31","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"João","par":0,"mot":"Nenhuma","tot":113,"boa":113,"ref":0},{"d":"2026-01-31","t":"Manhã","m":"MAQ02","l":"LINHA01","p":"Peça Beta","op":"Anna","par":2,"mot":"Falta de Material","tot":93,"boa":86,"ref":7},{"d":"2026-01-31","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":10,"mot":"Setup","tot":80,"boa":80,"ref":0},{"d":"2026-01-31","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Lúcia","par":0,"mot":"Nenhuma","tot":77,"boa":61,"ref":16},{"d":"2026-01-31","t":"Tarde","m":"MAQ03","l":"LINHA02","p":"Conjunto Gama","op":"Mariana","par":37,"mot":"Problema Elétrico","tot":49,"boa":0,"ref":49},{"d":"2026-01-31","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Jorge","par":5,"mot":"Setup","tot":99,"boa":96,"ref":3},{"d":"2026-01-31","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":0,"mot":"Nenhuma","tot":98,"boa":97,"ref":1},{"d":"2026-01-31","t":"Tarde","m":"MAQ01","l":"LINHA01","p":"Componente Alfa","op":"Luis","par":2,"mot":"Ajuste Rápido","tot":94,"boa":94,"ref":0}];
+
+// ═══════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════
+const F = { turno:null, linha:null, maquina:null, produto:null, operador:null, semana:null };
+const chartRefs = {};
+
+// ═══════════════════════════════════════════════════════════
+// THEME
+// ═══════════════════════════════════════════════════════════
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('theme-toggle').textContent = isDark ? '🌙' : '☀️';
+  // Redraw all charts for theme update
+  setTimeout(render, 50);
+}
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+const OP_COLORS = ['#00d4c8','#10b981','#f59e0b','#ff4560','#8b5cf6','#f97316','#06b6d4','#84cc16','#ec4899'];
+const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+const cssVar = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const weekOf = d => 'Semana ' + Math.ceil(parseInt(d.slice(8)) / 7);
+
+function getFiltered() {
+  return DATA.filter(r =>
+    (!F.turno   || r.t === F.turno) &&
+    (!F.linha   || r.l === F.linha) &&
+    (!F.maquina || r.m === F.maquina) &&
+    (!F.produto || r.p === F.produto) &&
+    (!F.operador|| r.op=== F.operador) &&
+    (!F.semana  || weekOf(r.d) === F.semana)
+  );
+}
+
+function baseOpts(extra={}) {
+  const dark = isDark();
+  const gridColor = dark ? 'rgba(30,45,70,.5)' : 'rgba(200,215,230,.6)';
+  const tickColor = dark ? '#4a6282' : '#8fa5bc';
+  return {
+    responsive: true, maintainAspectRatio: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: dark ? '#111827' : '#fff',
+        titleColor: dark ? '#e2e8f0' : '#0f1923',
+        bodyColor: dark ? '#94a3b8' : '#4a6282',
+        borderColor: dark ? '#1d2d42' : '#d1dce8',
+        borderWidth: 1, padding: 10, cornerRadius: 8,
+      }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10, family: "'DM Mono'" } } },
+      y: { grid: { color: gridColor }, ticks: { color: tickColor, font: { size: 10, family: "'DM Mono'" } } }
+    },
+    ...extra
+  };
+}
+
+function mkChart(id, type, data, opts) {
+  if (chartRefs[id]) { chartRefs[id].destroy(); }
+  chartRefs[id] = new Chart(document.getElementById(id).getContext('2d'), { type, data, options: opts });
+  return chartRefs[id];
+}
+
+// ═══════════════════════════════════════════════════════════
+// FILTER INIT
+// ═══════════════════════════════════════════════════════════
+function populateSelect(id, vals) {
+  const sel = document.getElementById(id);
+  const cur = sel.value;
+  while (sel.options.length > 1) sel.remove(1);
+  vals.forEach(v => { const o = document.createElement('option'); o.value = o.textContent = v; sel.appendChild(o); });
+  if (vals.includes(cur)) sel.value = cur;
+}
+
+(function initSelects() {
+  populateSelect('f-turno',    [...new Set(DATA.map(r=>r.t))].sort());
+  populateSelect('f-linha',    [...new Set(DATA.map(r=>r.l))].sort());
+  populateSelect('f-maquina',  [...new Set(DATA.map(r=>r.m))].sort());
+  populateSelect('f-produto',  [...new Set(DATA.map(r=>r.p))].sort());
+  populateSelect('f-operador', [...new Set(DATA.map(r=>r.op))].sort());
+  populateSelect('f-semana',   [...new Set(DATA.map(r=>weekOf(r.d)))].sort());
+})();
+
+function onSelectChange(sel, label) {
+  const fMap = { 'Turno':'turno','Linha':'linha','Máquina':'maquina','Produto':'produto','Operador':'operador','Semana':'semana' };
+  F[fMap[label]] = sel.value || null;
+  sel.classList.toggle('active', !!sel.value);
+  updatePills();
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════
+// PILLS / ACTIVE FILTER DISPLAY
+// ═══════════════════════════════════════════════════════════
+const PILL_LABELS = { turno:'Turno', linha:'Linha', maquina:'Máquina', produto:'Produto', operador:'Operador', semana:'Semana' };
+const F_TO_SEL = { turno:'f-turno', linha:'f-linha', maquina:'f-maquina', produto:'f-produto', operador:'f-operador', semana:'f-semana' };
+
+function updatePills() {
+  const container = document.getElementById('active-filters');
+  container.innerHTML = '';
+  let count = 0;
+  for (const [key, val] of Object.entries(F)) {
+    if (!val) continue;
+    count++;
+    const pill = document.createElement('div');
+    pill.className = 'af-pill';
+    pill.innerHTML = `<span>${PILL_LABELS[key]}: ${val}</span><button onclick="removeFilter('${key}')">✕</button>`;
+    container.appendChild(pill);
+  }
+  const clearBtn = document.getElementById('clear-all-btn');
+  clearBtn.classList.toggle('visible', count > 0);
+
+  const selBar = document.getElementById('sel-bar');
+  const selText = document.getElementById('sel-text');
+  const filtered = getFiltered();
+  if (count > 0) {
+    selBar.classList.add('visible');
+    selText.textContent = `${filtered.length} de ${DATA.length} registros selecionados`;
+  } else {
+    selBar.classList.remove('visible');
+  }
+}
+
+function removeFilter(key) {
+  F[key] = null;
+  document.getElementById(F_TO_SEL[key]).value = '';
+  document.getElementById(F_TO_SEL[key]).classList.remove('active');
+  updatePills();
+  render();
+}
+
+function clearAllFilters() {
+  Object.keys(F).forEach(k => F[k] = null);
+  ['f-turno','f-linha','f-maquina','f-produto','f-operador','f-semana'].forEach(id => {
+    document.getElementById(id).value = '';
+    document.getElementById(id).classList.remove('active');
+  });
+  updatePills();
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════
+// CROSS-FILTER HELPERS
+// ═══════════════════════════════════════════════════════════
+function applyFilter(key, val) {
+  const selId = F_TO_SEL[key];
+  if (F[key] === val) {
+    // Toggle off
+    F[key] = null;
+    document.getElementById(selId).value = '';
+    document.getElementById(selId).classList.remove('active');
+  } else {
+    F[key] = val;
+    document.getElementById(selId).value = val;
+    document.getElementById(selId).classList.add('active');
+  }
+  updatePills();
+  render();
+}
+
+// ═══════════════════════════════════════════════════════════
+// KPIs
+// ═══════════════════════════════════════════════════════════
+function badge(id, val, g, y) {
+  const el = document.getElementById(id);
+  if (val >= g) { el.className='status-badge s-ok'; el.textContent='✓ Meta atingida'; }
+  else if (val >= y) { el.className='status-badge s-warn'; el.textContent='⚠ Atenção'; }
+  else { el.className='status-badge s-crit'; el.textContent='✕ Crítico'; }
+}
+
+function renderKPIs(d) {
+  const tot = d.reduce((s,r)=>s+r.tot,0);
+  const boa = d.reduce((s,r)=>s+r.boa,0);
+  const ref = d.reduce((s,r)=>s+r.ref,0);
+  const par = d.reduce((s,r)=>s+r.par,0);
+  const fpy = tot > 0 ? boa/tot*100 : 0;
+  const rej = tot > 0 ? ref/tot*100 : 0;
+  const avgPar = d.length > 0 ? par/d.length : 0;
+  const oee = tot > 0 ? Math.min(100,(boa/tot)*((60-avgPar)/60)*100) : 0;
+
+  document.getElementById('kv-total').textContent = tot.toLocaleString('pt-BR');
+  document.getElementById('ks-total').textContent = `${boa.toLocaleString('pt-BR')} boas · ${ref.toLocaleString('pt-BR')} refugos`;
+  document.getElementById('kv-fpy').textContent = fpy.toFixed(1)+'%';
+  document.getElementById('kv-rej').textContent = rej.toFixed(1)+'%';
+  document.getElementById('kv-par').textContent = par.toLocaleString('pt-BR');
+  document.getElementById('kv-oee').textContent = oee.toFixed(1)+'%';
+  badge('kb-fpy', fpy, 95, 90);
+  badge('kb-rej', 100-rej, 99, 95);
+  badge('kb-oee', oee, 80, 65);
+}
+
+// ═══════════════════════════════════════════════════════════
+// DAILY CHART — click to filter by date
+// ═══════════════════════════════════════════════════════════
+function renderDaily(d) {
+  const byDay = {};
+  d.forEach(r => {
+    if (!byDay[r.d]) byDay[r.d] = {boa:0,ref:0};
+    byDay[r.d].boa += r.boa;
+    byDay[r.d].ref += r.ref;
+  });
+  const days = Object.keys(byDay).sort();
+  const opts = baseOpts();
+  opts.plugins.legend = { display:true, position:'top', labels:{color:isDark()?'#94a3b8':'#4a6282',font:{size:10,family:"'DM Mono'"},boxWidth:8,padding:12} };
+  opts.scales.x.ticks.callback = (_, i) => days[i]?.slice(8) || '';
+  opts.scales.y.title = {display:true,text:'Unidades',color:isDark()?'#4a6282':'#8fa5bc',font:{size:9}};
+  opts.onClick = (evt, els) => {
+    if (!els.length) return;
+    const day = days[els[0].index];
+    applyFilter('semana', weekOf(day));
+  };
+  opts.plugins.tooltip.callbacks = { title: items => `Dia ${days[items[0].dataIndex]?.slice(5)}` };
+
+  mkChart('ch-daily','bar',{
+    labels: days.map(d=>d.slice(8)),
+    datasets:[
+      {label:'Quantidade Boa',data:days.map(d=>byDay[d].boa),backgroundColor:'rgba(16,185,129,.45)',borderColor:'#10b981',borderWidth:1.5,borderRadius:3},
+      {label:'Refugo',data:days.map(d=>byDay[d].ref),backgroundColor:'rgba(255,69,96,.45)',borderColor:'#ff4560',borderWidth:1.5,borderRadius:3}
+    ]
+  }, opts);
+}
+
+// ═══════════════════════════════════════════════════════════
+// PARETO — click to filter by motivo
+// ═══════════════════════════════════════════════════════════
+function renderPareto(d) {
+  const byMot = {};
+  d.filter(r=>r.mot!=='Nenhuma').forEach(r=>{ byMot[r.mot]=(byMot[r.mot]||0)+r.par; });
+  const sorted = Object.entries(byMot).sort((a,b)=>b[1]-a[1]).slice(0,8);
+  const labels = sorted.map(e=>e[0]);
+  const vals = sorted.map(e=>e[1]);
+  const total = vals.reduce((s,v)=>s+v,0);
+  let acc = 0;
+  const cum = vals.map(v=>{acc+=v;return +(acc/total*100).toFixed(1);});
+
+  // Pareto insight: how many causes cover 80%
+  let runSum = 0, cov80 = 0;
+  for (let i=0;i<vals.length;i++) { runSum+=vals[i]; cov80=i+1; if(runSum/total>=.8) break; }
+  document.getElementById('pareto-insight').textContent = `▶ ${cov80} causa(s) respondem por ≥80% do tempo de parada`;
+
+  const opts = baseOpts();
+  opts.scales.y2 = {type:'linear',position:'right',grid:{drawOnChartArea:false},ticks:{color:isDark()?'#4a6282':'#8fa5bc',font:{size:9,family:"'DM Mono'"},callback:v=>v+'%'},max:100};
+  opts.scales.x.ticks = {color:isDark()?'#4a6282':'#8fa5bc',font:{size:9,family:"'DM Mono'"},maxRotation:35};
+  opts.plugins.legend = {display:true,position:'bottom',labels:{color:isDark()?'#94a3b8':'#4a6282',font:{size:9,family:"'DM Mono'"},boxWidth:8,padding:8}};
+  opts.onClick = (evt, els) => {
+    if (!els.length) return;
+    // No direct filter for motivo (not a filter field) — could highlight in table
+  };
+
+  mkChart('ch-pareto','bar',{
+    labels,
+    datasets:[
+      {label:'Min parada',data:vals,backgroundColor:'rgba(245,158,11,.5)',borderColor:'#f59e0b',borderWidth:1.5,borderRadius:3},
+      {type:'line',label:'% Acum.',data:cum,borderColor:'#ff4560',borderWidth:2,pointRadius:3,pointBackgroundColor:'#ff4560',fill:false,yAxisID:'y2'}
+    ]
+  }, opts);
+}
+
+// ═══════════════════════════════════════════════════════════
+// CEP / CONTROL CHART
+// ═══════════════════════════════════════════════════════════
+function renderCEP(d) {
+  const rows = d.filter(r=>r.tot>0).map(r=>+(r.ref/r.tot*100).toFixed(2));
+  if (!rows.length) return;
+  const n = rows.length;
+  const mean = rows.reduce((s,v)=>s+v,0)/n;
+  const std = Math.sqrt(rows.reduce((s,v)=>s+(v-mean)**2,0)/n);
+  const ucl = +(mean+3*std).toFixed(2);
+  const lcl = +Math.max(0,mean-3*std).toFixed(2);
+  const outCount = rows.filter(v=>v>ucl||v<lcl).length;
+
+  document.getElementById('cep-out-count').textContent = outCount > 0 ? `⚠ ${outCount} ponto(s) fora de controle` : '✓ Processo estável';
+  document.getElementById('cep-out-count').style.color = outCount > 0 ? 'var(--red)' : 'var(--emerald)';
+
+  const opts = baseOpts();
+  opts.elements = { point: { radius: 3 } };
+  opts.scales.y.title = {display:true,text:'% Rejeição',color:isDark()?'#4a6282':'#8fa5bc',font:{size:9}};
+  opts.plugins.tooltip.callbacks = { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(2)}%` };
+
+  const ptColors = rows.map(v=>v>ucl||v<lcl?'#ff4560':'#00d4c8');
+
+  mkChart('ch-cep','line',{
+    labels: rows.map((_,i)=>i+1),
+    datasets:[
+      {label:'Rejeição%',data:rows,borderColor:'#00d4c8',borderWidth:1.5,pointRadius:3,pointBackgroundColor:ptColors,fill:false,tension:.25,order:1},
+      {label:`UCL(${ucl}%)`,data:Array(n).fill(ucl),borderColor:'#ff4560',borderWidth:1.5,borderDash:[6,3],pointRadius:0,fill:false,order:2},
+      {label:`Média(${mean.toFixed(2)}%)`,data:Array(n).fill(+mean.toFixed(2)),borderColor:'#f59e0b',borderWidth:1.5,borderDash:[4,4],pointRadius:0,fill:false,order:3},
+      {label:`LCL(${lcl}%)`,data:Array(n).fill(lcl),borderColor:'#10b981',borderWidth:1.5,borderDash:[6,3],pointRadius:0,fill:false,order:4}
+    ]
+  }, opts);
+}
+
+// ═══════════════════════════════════════════════════════════
+// MACHINE CHART — click to cross-filter
+// ═══════════════════════════════════════════════════════════
+function renderMaq(d) {
+  const byM = {};
+  d.forEach(r=>{if(!byM[r.m])byM[r.m]={ref:0,tot:0};byM[r.m].ref+=r.ref;byM[r.m].tot+=r.tot;});
+  const keys = Object.keys(byM).sort();
+  const opts = baseOpts();
+  opts.indexAxis = 'y';
+  opts.scales.x.title = {display:true,text:'Refugo total',color:isDark()?'#4a6282':'#8fa5bc',font:{size:9}};
+  opts.plugins.tooltip.callbacks = {
+    label: ctx => {
+      const k = keys[ctx.dataIndex];
+      const pct = byM[k].tot>0 ? (byM[k].ref/byM[k].tot*100).toFixed(1) : 0;
+      return `Refugo: ${byM[k].ref} (${pct}%)`;
+    }
+  };
+  opts.onClick = (evt,els) => {
+    if (!els.length) return;
+    applyFilter('maquina', keys[els[0].index]);
+  };
+  const selMaq = F.maquina;
+  const bgColors = keys.map((k,i) => {
+    const base = ['rgba(0,212,200,.6)','rgba(139,92,246,.6)','rgba(255,69,96,.6)'][i%3];
+    return (selMaq && k!==selMaq) ? 'rgba(100,100,100,.2)' : base;
+  });
+
+  mkChart('ch-maq','bar',{
+    labels:keys,
+    datasets:[{label:'Refugo',data:keys.map(k=>byM[k].ref),backgroundColor:bgColors,borderRadius:5,borderSkipped:false}]
+  }, opts);
+}
+
+// ═══════════════════════════════════════════════════════════
+// TURNO CHART — click to cross-filter
+// ═══════════════════════════════════════════════════════════
+function renderTurno(d) {
+  const byT = {};
+  d.forEach(r=>{if(!byT[r.t])byT[r.t]={boa:0,tot:0};byT[r.t].boa+=r.boa;byT[r.t].tot+=r.tot;});
+  const order = ['Manhã','Tarde','Noite'];
+  const keys = order.filter(k=>byT[k]);
+  const fpy = keys.map(k=>byT[k].tot>0?+(byT[k].boa/byT[k].tot*100).toFixed(1):0);
+  const clrs = {'Manhã':'rgba(0,212,200,.6)','Tarde':'rgba(245,158,11,.6)','Noite':'rgba(139,92,246,.6)'};
+  const brds = {'Manhã':'#00d4c8','Tarde':'#f59e0b','Noite':'#8b5cf6'};
+
+  const opts = baseOpts();
+  opts.scales.y.min = 75;
+  opts.scales.y.title = {display:true,text:'FPY %',color:isDark()?'#4a6282':'#8fa5bc',font:{size:9}};
+  opts.onClick = (evt,els) => { if(!els.length)return; applyFilter('turno',keys[els[0].index]); };
+  opts.plugins.tooltip.callbacks = { label: ctx => `FPY: ${ctx.parsed.y}%` };
+
+  const selT = F.turno;
+  mkChart('ch-turno','bar',{
+    labels:keys,
+    datasets:[{label:'FPY',data:fpy,
+      backgroundColor:keys.map(k=>(selT&&k!==selT)?'rgba(100,100,100,.2)':clrs[k]),
+      borderColor:keys.map(k=>brds[k]),borderWidth:2,borderRadius:8,borderSkipped:false}]
+  }, opts);
+}
+
+// ═══════════════════════════════════════════════════════════
+// PRODUTO DOUGHNUT — click to cross-filter
+// ═══════════════════════════════════════════════════════════
+function renderProd(d) {
+  const byP = {};
+  d.forEach(r=>{byP[r.p]=(byP[r.p]||0)+r.tot;});
+  const keys = Object.keys(byP).sort();
+  const clrs = ['rgba(0,212,200,.75)','rgba(16,185,129,.75)','rgba(139,92,246,.75)'];
+
+  const opts = {
+    responsive:true,maintainAspectRatio:true,cutout:'60%',
+    plugins:{
+      legend:{display:true,position:'bottom',labels:{color:isDark()?'#94a3b8':'#4a6282',font:{size:10,family:"'DM Mono'"},boxWidth:8,padding:8}},
+      tooltip:{backgroundColor:isDark()?'#111827':'#fff',titleColor:isDark()?'#e2e8f0':'#0f1923',bodyColor:isDark()?'#94a3b8':'#4a6282',borderColor:isDark()?'#1d2d42':'#d1dce8',borderWidth:1,padding:10,cornerRadius:8}
+    },
+    onClick: (evt, els, chart) => {
+      if (!els.length) return;
+      applyFilter('produto', keys[els[0].index]);
+    }
+  };
+
+  const selP = F.produto;
+  mkChart('ch-prod','doughnut',{
+    labels:keys,
+    datasets:[{data:keys.map(k=>byP[k]),
+      backgroundColor:keys.map((k,i)=>(selP&&k!==selP)?'rgba(100,100,100,.2)':clrs[i%clrs.length]),
+      borderColor:isDark()?'#111827':'#fff',borderWidth:3}]
+  }, opts);
+}
+
+// ═══════════════════════════════════════════════════════════
+// OPERATORS — click to cross-filter
+// ═══════════════════════════════════════════════════════════
+function renderOps(d) {
+  const byOp = {};
+  d.forEach(r=>{if(!byOp[r.op])byOp[r.op]={boa:0,tot:0,ref:0};byOp[r.op].boa+=r.boa;byOp[r.op].tot+=r.tot;byOp[r.op].ref+=r.ref;});
+  const sorted = Object.entries(byOp).map(([op,v])=>({op,fpy:v.tot>0?v.boa/v.tot*100:0,ref:v.ref,tot:v.tot})).sort((a,b)=>b.fpy-a.fpy);
+  const max = sorted[0]?.fpy || 100;
+  const selOp = F.operador;
+
+  document.getElementById('op-list').innerHTML = sorted.map((s,i) => {
+    const color = OP_COLORS[i%OP_COLORS.length];
+    const cls = selOp === s.op ? 'op-row selected' : 'op-row';
+    const fpyCls = s.fpy >= 95 ? 'b-ok' : s.fpy >= 90 ? 'b-warn' : 'b-crit';
+    return `<div class="${cls}" onclick="applyFilter('operador','${s.op}')">
+      <div class="op-avatar" style="background:${color}22;color:${color}">${s.op[0]}</div>
+      <div class="op-name" style="color:${color}">${s.op}</div>
+      <div class="op-bar-bg"><div class="op-bar-fill" style="width:${(s.fpy/max*100).toFixed(0)}%;background:${color}"></div></div>
+      <div class="op-pct">${s.fpy.toFixed(1)}%</div>
+      <span class="op-badge badge ${fpyCls}">${s.fpy>=95?'OK':s.fpy>=90?'ATN':'CRIT'}</span>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+// HEATMAP — click to cross-filter by turno
+// ═══════════════════════════════════════════════════════════
+function renderHeatmap(d) {
+  const byDT = {};
+  d.forEach(r=>{
+    const day = parseInt(r.d.slice(8));
+    const key = `${day}_${r.t}`;
+    if(!byDT[key]) byDT[key]={ref:0,tot:0};
+    byDT[key].ref+=r.ref; byDT[key].tot+=r.tot;
+  });
+  const turnos = ['Manhã','Tarde','Noite'];
+  const days = Array.from({length:31},(_,i)=>i+1);
+  const dark = isDark();
+
+  let html = '<div class="heatmap">';
+  // header row
+  html += '<div class="hm-label">Turno</div>';
+  days.forEach(d=>{ html+=`<div class="hm-header">${d}</div>`; });
+
+  turnos.forEach(t=>{
+    const tClr = t==='Manhã'?'#00d4c8':t==='Tarde'?'#f59e0b':'#8b5cf6';
+    const selTurno = F.turno;
+    const dimmed = selTurno && t !== selTurno;
+    html += `<div class="hm-label" style="color:${tClr};opacity:${dimmed?'.3':'1'}">${t.slice(0,3)}</div>`;
+    days.forEach(day=>{
+      const key = `${day}_${t}`;
+      const v = byDT[key];
+      const pct = v && v.tot>0 ? v.ref/v.tot : 0;
+      const isSel = selTurno===t;
+      let bg;
+      if (!v || v.tot===0) {
+        bg = dark ? 'rgba(29,45,66,.4)' : 'rgba(200,215,230,.3)';
+      } else if (pct > 0.3) bg = `rgba(255,69,96,${Math.min(.9,pct*2)})`;
+      else if (pct > 0.1) bg = `rgba(245,158,11,${Math.min(.8,pct*3)})`;
+      else bg = `rgba(16,185,129,${Math.min(.7,pct*4+.2)})`;
+
+      if (dimmed) bg = dark?'rgba(29,45,66,.2)':'rgba(200,215,230,.15)';
+
+      const outline = isSel ? 'outline:1px solid var(--teal);' : '';
+      html += `<div class="hm-cell" style="background:${bg};${outline}"
+        onclick="applyFilter('turno','${t}')"
+        onmouseenter="showHmTooltip(event,'${t} / Dia ${day}: ${(pct*100).toFixed(1)}% refugo')"
+        onmouseleave="hideHmTooltip()"></div>`;
+    });
+  });
+  html += '</div>';
+  document.getElementById('heatmap').outerHTML = `<div class="heatmap" id="heatmap">${html.slice('<div class="heatmap">'.length)}`;
+  document.getElementById('heatmap').innerHTML = html.slice('<div class="heatmap">'.length,-6);
+}
+
+function showHmTooltip(e, text) {
+  const tip = document.getElementById('hm-tooltip');
+  tip.textContent = text;
+  tip.style.display = 'block';
+  tip.style.left = (e.clientX+12)+'px';
+  tip.style.top = (e.clientY-30)+'px';
+}
+function hideHmTooltip() { document.getElementById('hm-tooltip').style.display='none'; }
+
+// ═══════════════════════════════════════════════════════════
+// MOTIVOS — click interaction
+// ═══════════════════════════════════════════════════════════
+function renderMotivos(d) {
+  const byMot = {};
+  d.filter(r=>r.mot!=='Nenhuma').forEach(r=>{ byMot[r.mot]=(byMot[r.mot]||0)+r.par; });
+  const sorted = Object.entries(byMot).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const labels = sorted.map(e=>e[0]);
+  const vals = sorted.map(e=>e[1]);
+  const dark = isDark();
+
+  const palette = ['#00d4c8','#10b981','#f59e0b','#ff4560','#8b5cf6','#f97316','#06b6d4','#84cc16','#ec4899','#a78bfa'];
+
+  const opts = baseOpts();
+  opts.indexAxis = 'y';
+  opts.scales.x.title = {display:true,text:'Minutos',color:dark?'#4a6282':'#8fa5bc',font:{size:9}};
+  opts.scales.y.ticks = {color:dark?'#4a6282':'#8fa5bc',font:{size:9,family:"'DM Mono'"}};
+
+  mkChart('ch-motivos','bar',{
+    labels,
+    datasets:[{label:'Min',data:vals,backgroundColor:palette.slice(0,vals.length).map(c=>c+'99'),borderColor:palette.slice(0,vals.length),borderWidth:1.5,borderRadius:4,borderSkipped:false}]
+  }, opts);
+}
+
+// ═══════════════════════════════════════════════════════════
+// TABLE — click to set multi-filter
+// ═══════════════════════════════════════════════════════════
+function renderTable(d) {
+  const rows = d.filter(r=>r.tot>0).map(r=>({...r,pct:r.ref/r.tot*100})).sort((a,b)=>b.pct-a.pct).slice(0,15);
+  const tbody = document.querySelector('#tbl-crit tbody');
+  tbody.innerHTML = rows.map(r=>{
+    const cls = r.pct>20?'b-crit':r.pct>5?'b-warn':'b-ok';
+    return `<tr onclick="applyFilter('operador','${r.op}')">
+      <td>${r.d.slice(5)}</td>
+      <td>${r.t}</td>
+      <td>${r.m}</td>
+      <td>${r.op}</td>
+      <td>${r.mot}</td>
+      <td>${r.ref}</td>
+      <td><span class="badge ${cls}">${r.pct.toFixed(1)}%</span></td>
+    </tr>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════════════
+// MASTER RENDER
+// ═══════════════════════════════════════════════════════════
+function render() {
+  const d = getFiltered();
+  renderKPIs(d);
+  renderDaily(d);
+  renderPareto(d);
+  renderCEP(d);
+  renderMaq(d);
+  renderTurno(d);
+  renderProd(d);
+  renderOps(d);
+  renderHeatmap(d);
+  renderMotivos(d);
+  renderTable(d);
+}
+
+render();
+</script>
+</body>
+</html>
